@@ -4,9 +4,9 @@ SPDX-FileCopyrightText: 2026 André Fiedler
 SPDX-License-Identifier: CC-BY-SA-4.0
 -->
 
-### Labelprinterkit (JavaScript, WebUSB/WebBluetooth)
+### Labelprinterkit (JavaScript, WebUSB/WebBluetooth/Network)
 
-Browser-ready label printing toolkit for Brother P-Touch devices. Everything is ESM (`.mjs`) and async/await friendly. Backends: WebUSB and WebBluetooth (for BLE-capable models or adapters).
+Browser-ready label printing toolkit for Brother P-Touch devices. Everything is ESM (`.mjs`) and async/await friendly. Backends: WebUSB, WebBluetooth (for BLE-capable models or adapters) and network printing over Wi-Fi/LAN, straight from the browser or from Node.js.
 
 NPM package: [`labelprinterkit`](https://www.npmjs.com/package/labelprinterkit)
 
@@ -77,7 +77,7 @@ Runtime version access:
 ```js
 import { getLibraryVersion } from 'labelprinterkit'
 
-console.log(getLibraryVersion()) // "1.0.15"
+console.log(getLibraryVersion()) // "1.1.0"
 ```
 
 For a richer layout with a QR code, see `examples/complex_label_with_qrcode.mjs` (uses the `qrcode` ESM from jsdelivr and exposes `window.printLabel` you can wire to a button). An interactive editor with drag-to-reorder, resizing, font/QR editing, and label size controls lives in `examples/complex_label_with_frontend/index.html` (served over https/localhost).
@@ -105,6 +105,30 @@ The editor uses dedicated Web Workers for preview rendering (`preview-render.wor
 -   Backends:
     -   `WebUSBBackend` for USB printer class devices.
     -   `WebBluetoothBackend` for BLE devices when you supply the service/characteristic UUIDs and enable notifications.
+    -   `WebNetworkBackend` for Wi-Fi/LAN printers straight from the browser, without a server or proxy.
+    -   `TcpBackend` (from `labelprinterkit/node`) for Wi-Fi/LAN printers directly from Node.js.
+-   Network helpers (from `labelprinterkit/node`): `NetworkPrinterDiscovery` finds printers with an SNMP broadcast, `NetworkPrinterProbe` reads model, serial number, firmware versions and loaded tape.
+
+#### Network printing (Wi-Fi/LAN)
+
+```js
+// Browser: the job goes to the printer's raw port as an HTTP request, no server in between
+import { E550W, WebNetworkBackend } from 'labelprinterkit'
+
+await new E550W(new WebNetworkBackend({ host: '192.168.0.50' })).print(job)
+```
+
+```js
+// Node.js
+import { E550W } from 'labelprinterkit'
+import { NetworkPrinterDiscovery, TcpBackend } from 'labelprinterkit/node'
+
+const [printer] = await new NetworkPrinterDiscovery().discover()
+console.log(printer.name, printer.host, printer.firmwareVersion) // "Brother PT-E550W" "192.168.0.50" "1.32"
+await new E550W(new TcpBackend({ host: printer.host })).print(job)
+```
+
+From a public HTTPS page the browser path needs Chrome or Edge 142 or newer, where the user allows the site to reach devices on the local network. It has no return channel: no status, no discovery. Those need SNMP and are available from Node.js; `node examples/network_discover.mjs` lists the printers on your network with model, serial number, firmware and loaded tape. See [Network Printing](docs/network-printing.md) for the details.
 
 #### Documentation
 
@@ -114,6 +138,7 @@ The editor uses dedicated Web Workers for preview rendering (`preview-render.wor
 -   [Job And Media](docs/job-and-media.md)
 -   [Printers And Status](docs/printers-and-status.md)
 -   [Backends](docs/backends.md)
+-   [Network Printing](docs/network-printing.md)
 -   [Constants Reference](docs/constants-reference.md)
 -   [Raster And Compression](docs/raster-and-compression.md)
 -   [Printer Status Errors](docs/printer-status-errors.md)

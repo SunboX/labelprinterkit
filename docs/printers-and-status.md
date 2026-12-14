@@ -29,7 +29,9 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 - `encodedPages[i].lines` should contain prebuilt line payloads from `encodeLine(...)`.
 - When present, printer transmission uses those payloads directly.
 
-Status requests use `_requestStatus(...)`; for non-custom backends this sends `ESC i S` and parses a 32-byte response.
+`PrinterClass.hasNetworkInterface` (static) is `true` for models with built-in Wi-Fi (`P750W`, `E550W`) and `false` otherwise. Use it to offer only reachable models for a network backend.
+
+Status requests use `_requestStatus(...)`; for non-custom backends this sends `ESC i S` and parses a 32-byte response. Backends with their own `getStatus()` (the network backends) are asked directly. A backend without a return channel (`WebNetworkBackend`) reports `null`; the media and error checks around a print are skipped in that case.
 
 ## Status Object
 
@@ -39,6 +41,8 @@ Status requests use `_requestStatus(...)`; for non-custom backends this sends `E
 - `mediaWidth`, `mediaType`, derived `media`
 - `mediaDetails` for normalized loaded-media inspection, including unsupported cassette widths/types
 - `status`, `notification`
+- `phase` (see `PhaseTypes`) and the derived `printing` flag
+- `raw`: the unmodified 32-byte block
 - `tapeColor`, `textColor`
 
 Helpers:
@@ -46,6 +50,8 @@ Helpers:
 - `status.ready()`: true when no error flags are set.
 - `status.media`: resolved media profile via `getMedia(...)`.
 - `status.mediaDetails`: normalized `{ width, mediaType, mediaTypeName, mediaId, isKnown }` details.
+- `status.printing`: true while the printer reports the printing phase.
+- `status.toSummary()`: JSON-friendly snapshot (`ready`, `printing`, `errors`, `modelId`, `media`, color names, raw `bytes`). `new Status(summary.bytes)` restores the status.
 
 ## User-Facing Errors
 

@@ -8,12 +8,14 @@ import {
     Media,
     MediaType,
     NotificationCodes,
+    PhaseTypes,
     Resolution,
     StatusCodes,
     TapeColor,
     TextColor,
     VariousModesSettings,
-    getMedia
+    getMedia,
+    getPrinterModelId
 } from './constants.mjs'
 import { packbitsEncode } from './packbits.mjs'
 
@@ -85,6 +87,10 @@ function describeMedia(media) {
 
 function resolveMediaTypeName(mediaType) {
     return Object.entries(MediaType).find(([, value]) => value === mediaType)?.[0] || null
+}
+
+function resolveEnumName(enumObject, value) {
+    return Object.entries(enumObject).find(([, candidate]) => candidate === value)?.[0] ?? null
 }
 
 function isKnownMedia(media) {
@@ -182,15 +188,47 @@ export class Status {
         this.mediaWidth = data[10]
         this.mediaType = Object.values(MediaType).find((v) => v === data[11]) ?? data[11]
         this.status = Object.values(StatusCodes).find((v) => v === data[18]) ?? data[18]
+        this.phase = data[19]
         this.notification = Object.values(NotificationCodes).find((v) => v === data[22]) ?? data[22]
         this.tapeColor = Object.values(TapeColor).find((v) => v === data[24]) ?? data[24]
         this.textColor = Object.values(TextColor).find((v) => v === data[25]) ?? data[25]
         this._media = null
         this._mediaDetails = null
+        // Keep the raw block so a status can be forwarded or stored unchanged.
+        this.raw = Uint8Array.from(Array.from(data).slice(0, 32))
     }
 
     ready() {
         return !this.errors.any()
+    }
+
+    get printing() {
+        return this.phase === PhaseTypes.PRINTING
+    }
+
+    /**
+     * Builds a JSON-friendly snapshot of this status, including the raw block.
+     * `new Status(summary.bytes)` restores an equivalent status object.
+     * @returns {{ bytes: number[], ready: boolean, printing: boolean, errors: string[], modelCode: number, modelId: string | null, media: object, tapeColor: number, tapeColorName: string | null, textColor: number, textColorName: string | null, statusType: number, statusTypeName: string | null }}
+     */
+    toSummary() {
+        return {
+            bytes: Array.from(this.raw),
+            ready: this.ready(),
+            printing: this.printing,
+            errors: Object.entries(this.errors.flags)
+                .filter(([, active]) => active)
+                .map(([name]) => name),
+            modelCode: this.model,
+            modelId: getPrinterModelId(this.model),
+            media: { ...this.mediaDetails },
+            tapeColor: this.tapeColor,
+            tapeColorName: resolveEnumName(TapeColor, this.tapeColor),
+            textColor: this.textColor,
+            textColorName: resolveEnumName(TextColor, this.textColor),
+            statusType: this.status,
+            statusTypeName: resolveEnumName(StatusCodes, this.status)
+        }
     }
 
     get media() {
@@ -219,6 +257,14 @@ export class GenericPrinter extends BasePrinter {
         super(backend)
         this._supportedResolutions = [Resolution.LOW, Resolution.HIGH]
         this._featureHalfCut = true
+    }
+
+    /**
+     * True for models with a built-in network interface (Wi-Fi/LAN), which the network backends can reach.
+     * @returns {boolean}
+     */
+    static get hasNetworkInterface() {
+        return false
     }
 
     async reset() {
@@ -262,6 +308,10 @@ export class GenericPrinter extends BasePrinter {
     }
 
     _assertStatus(status, job) {
+        // Transports without a return channel (WebNetworkBackend) report no status at all.
+        if (!status) {
+            return
+        }
         const error = createStatusError(status, job.media)
         if (error) {
             throw error
@@ -384,7 +434,15 @@ export class GenericPrinter extends BasePrinter {
 }
 
 export class P700 extends GenericPrinter {}
-export class P750W extends GenericPrinter {}
+export class P750W extends GenericPrinter {
+    /**
+     * This model has a built-in Wi-Fi interface.
+     * @returns {boolean}
+     */
+    static get hasNetworkInterface() {
+        return true
+    }
+}
 
 export class H500 extends GenericPrinter {
     constructor(backend) {

@@ -11,6 +11,24 @@ export const Resolution = Object.freeze({
     HIGH: { id: 'HIGH', dots: [180, 320], minLength: 62, margin: new Uint8Array([0x04, 0x00]) }
 })
 
+// Model codes as reported in byte 4 of the 32-byte status block.
+export const PrinterModelCodes = Object.freeze({
+    H500: 0x64,
+    E500: 0x65,
+    E550W: 0x66,
+    P700: 0x67,
+    P750W: 0x68
+})
+
+/**
+ * Maps a status-block model code to the id of the matching printer class.
+ * @param {number} modelCode
+ * @returns {string | null}
+ */
+export function getPrinterModelId(modelCode) {
+    return Object.entries(PrinterModelCodes).find(([, code]) => code === modelCode)?.[0] ?? null
+}
+
 export const VariousModesSettings = Object.freeze({
     AUTO_CUT: 0b01000000,
     MIRROR_PRINTING: 0b10000000
@@ -51,6 +69,12 @@ export const StatusCodes = Object.freeze({
     TURNED_OFF: 0x04,
     NOTIFICATION: 0x05,
     PHASE_CHANGE: 0x06
+})
+
+// Byte 19 of the status block: whether the printer accepts data or is busy printing.
+export const PhaseTypes = Object.freeze({
+    EDITING: 0x00,
+    PRINTING: 0x01
 })
 
 export const NotificationCodes = Object.freeze({

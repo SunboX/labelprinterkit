@@ -1,7 +1,7 @@
 {
   "name": "labelprinterkit",
-  "version": "1.0.15",
-  "description": "Browser-ready label printing toolkit for Brother P-Touch devices using WebUSB/WebBluetooth.",
+  "version": "1.1.0",
+  "description": "Browser-ready label printing toolkit for Brother P-Touch devices using WebUSB, WebBluetooth or the network (Wi-Fi/LAN).",
   "keywords": [
     "label-printer",
     "label-printing",
@@ -10,6 +10,9 @@
     "ptouch",
     "webusb",
     "webbluetooth",
+    "wifi",
+    "network",
+    "snmp",
     "browser",
     "esm",
     "raster"
@@ -22,6 +25,11 @@
       "import": "./src/index.mjs",
       "default": "./src/index.mjs"
     },
+    "./node": {
+      "import": "./src/node/index.mjs",
+      "default": "./src/node/index.mjs"
+    },
+    "./src/*": "./src/*",
     "./package.json": "./package.json"
   },
   "files": [

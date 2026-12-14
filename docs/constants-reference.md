@@ -27,6 +27,12 @@ Use `getMedia(width, mediaType)` for mapping raw status values to a media profil
 - `ErrorCodes`: `NO_MEDIA`, `REPLACE_MEDIA`, `COVER_OPEN`, `CUTTER_JAM`, `OVERHEATING`, etc.
 - `StatusCodes`: `STATUS_REPLY`, `PRINTING_DONE`, `ERROR_OCCURRED`, etc.
 - `NotificationCodes`: `NOT_AVAILABLE`, `COVER_OPEN`, `COVER_CLOSED`.
+- `PhaseTypes`: `EDITING` (ready to receive), `PRINTING`.
+
+## Printer Models
+
+- `PrinterModelCodes`: model byte of the status block for `H500`, `E500`, `E550W`, `P700`, `P750W`.
+- `getPrinterModelId(code)`: maps a model byte to the printer class id, or `null`.
 
 ## Media/Color Enums
 

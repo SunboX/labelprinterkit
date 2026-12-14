@@ -14,7 +14,8 @@ This folder contains module-level documentation for the library.
 - `layout-and-pages.md`: Canvas/layout pipeline (`TextItem`, `BoxItem`, `Label`, `Page`).
 - `job-and-media.md`: Media selection and `Job` validation rules.
 - `printers-and-status.md`: Printer classes, print lifecycle, and status model.
-- `backends.md`: WebUSB and WebBluetooth backend behavior and options.
+- `backends.md`: WebUSB, WebBluetooth and network backend behavior and options.
+- `network-printing.md`: Wi-Fi/LAN printing straight from the browser and from Node.js, printer discovery, limits and browser requirements.
 - `constants-reference.md`: Exported constants/enums and when to use them.
 - `versioning.md`: Runtime library version API (`getLibraryVersion`, `LIBRARY_VERSION`).
 - `raster-and-compression.md`: Bitmap layout and PackBits line compression.
@@ -39,5 +40,5 @@ import {
 ```
 
 ```js
-getLibraryVersion() // "1.0.15"
+getLibraryVersion() // "1.1.0"
 ```
