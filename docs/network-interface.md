@@ -47,7 +47,7 @@ const report = await new NetworkPrinterReport().read('192.168.0.50')
            statusCode: 10001, cover: 'closed', power: 'AC_ADAPTER' },
   media: { name: '18mm(0.70")', width: 18, mediaTypeName: 'LAMINATED_TAPE', mediaId: 'W18', … },
   status: { … },             // Status.toSummary() of the 32-byte status block
-  counters: { printedPages: 3415, entries: [{ id: 0, valid: true, value: 3415 }, …] },
+  counters: { printedPages: 3415, printedLengthCentimeters: 23117, entries: [{ id: 0, valid: true, value: 3415 }, …] },
   network: { nodeName: 'BRW…', macAddress: '…', ipAddress: '192.168.0.50', subnetMask: '255.255.255.0',
              gateway: '192.168.0.1', linkSpeedMbps: 72,
              wireless: { ssid: '…', linkSpeedMbps: 72, authentication: 'wpa2-psk', encryption: 'aes' } },
@@ -71,7 +71,7 @@ const report = await new NetworkPrinterReport().read('192.168.0.50')
 | Brother status code | `1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.6.0` | `10001` when ready; `80004` was seen during a communication error. The same number appears in `prtAlertLocation`. |
 | Cover | `prtCoverStatus` `1.3.6.1.2.1.43.6.1.1.3.1.1` | |
 | Printed labels | `prtMarkerLifeCount` `1.3.6.1.2.1.43.10.2.1.4.1.1` | Equals counter id `0` of the Brother counter list. |
-| Counter list | `1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.10.0` | Entries of id, validity flag, length and a big-endian value, ended by `0xFF`. Only id `0` is identified; the others are passed through. |
+| Counter list | `1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.10.0` | Entries of id, validity flag, length and a big-endian value, ended by `0xFF`. Id `0x00` is the number of printed labels. Id `0x60` is the total print length in centimetres: it matches the value the printer's device information page shows. The others are passed through. |
 | Main firmware version | `prtInterpreterVersion` `1.3.6.1.2.1.43.15.1.1.6.1.1` | The component list (`FP-BOOT`, `FP-MAIN`, …) comes from `NetworkPrinterProbe.readFirmware`. |
 | IEEE 1284 device id | `1.3.6.1.4.1.2435.2.3.9.1.1.7.0` | |
 | Address, mask, gateway | `1.3.6.1.4.1.2435.2.4.3.1240.5.2.{3,4,5}.0` | |
@@ -150,7 +150,7 @@ In a browser, status is available over USB only (`WebUSBBackend`). `WebNetworkBa
 ## Open Points
 
 - **Printing over LPD and FTP.** Brother's developer FAQ names "TCP/IP (Port 9100), LPR, FTP" as ways to send commands, and older Brother print server manuals describe both (LPD queue `BINARY_P1`; FTP: log in with any name, switch to binary, send a file). Neither was tried on the PT-E550W, so the toolkit has no backend for them.
-- **Counter ids other than `0`.** Ids `0xD1`, `0xD2` and `0x60` count up with printing; their exact meaning is not documented.
+- **Counter ids `0xD1` and `0xD2`.** `0xD2` counts up with printing (possibly cuts), `0xD1` did not change during ten labels; their meaning is not documented.
 - **`1.3.6.1.4.1.2435.3.3.9.1.6.3.0`**, a second 32-byte block with head mark `0x81`: meaning unknown.
 - **Other models.** A `PT-P750W` is expected to behave the same way but was not available.
 

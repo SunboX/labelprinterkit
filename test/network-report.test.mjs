@@ -54,9 +54,11 @@ test('NetworkPrinterReport reads identity, state, tape, counters, network and se
         assert.equal(report.status.modelId, 'E550W')
         assert.deepEqual(report.counters, {
             printedPages: 120,
+            printedLengthCentimeters: 810,
             entries: [
                 { id: 0x00, valid: true, value: 120 },
                 { id: 0xd2, valid: true, value: 125 },
+                { id: 0x60, valid: true, value: 810 },
                 { id: 0x12, valid: false, value: 0 }
             ]
         })
@@ -107,12 +109,17 @@ test('NetworkPrinterReport shows an error the display reports', async () => {
 })
 
 test('NetworkPrinterReport reports an open cover and a printer without wireless network', async () => {
-    await withEmulator({ ssid: '', errorHigh: ErrorCodes.COVER_OPEN >> 8 }, async (emulator, reporter) => {
-        const report = await reporter.read(emulator.host, { includeServices: false })
+    await withEmulator(
+        { ssid: '', errorHigh: ErrorCodes.COVER_OPEN >> 8, counters: [{ id: 0x60, valid: false, value: 0 }] },
+        async (emulator, reporter) => {
+            const report = await reporter.read(emulator.host, { includeServices: false })
 
-        assert.equal(report.state.cover, 'open')
-        assert.equal(report.network.wireless, null)
-    })
+            assert.equal(report.state.cover, 'open')
+            assert.equal(report.network.wireless, null)
+            // A counter the printer marks as invalid is not reported as a length.
+            assert.equal(report.counters.printedLengthCentimeters, null)
+        }
+    )
 })
 
 test('NetworkPrinterReport returns null for devices without a label printer status block', async () => {

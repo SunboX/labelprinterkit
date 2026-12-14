@@ -50,7 +50,8 @@ for (const host of hosts) {
     console.log(
         `  tape: ${media.name || 'none'}; ${String(report.status.textColorName).toLowerCase()} on ${String(report.status.tapeColorName).toLowerCase()}`
     )
-    console.log(`  printed labels: ${counters.printedPages}`)
+    const length = counters.printedLengthCentimeters == null ? '' : `, ${(counters.printedLengthCentimeters / 100).toFixed(2)} m of tape`
+    console.log(`  printed labels: ${counters.printedPages}${length}`)
     console.log(`  network: ${network.ipAddress} via ${network.gateway || 'no gateway'}, ${network.nodeName} (${network.macAddress})`)
     if (wireless) {
         console.log(`  Wi-Fi: "${wireless.ssid}", ${wireless.linkSpeedMbps} Mbit/s, ${wireless.authentication}/${wireless.encryption}`)

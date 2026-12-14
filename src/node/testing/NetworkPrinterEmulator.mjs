@@ -66,6 +66,8 @@ export class NetworkPrinterEmulator {
             // Further entries of the counter list; id 0 (printed pages) is always present.
             counters: [
                 { id: 0xd2, value: 125 },
+                // Total print length in centimetres.
+                { id: 0x60, value: 810 },
                 { id: 0x12, valid: false, value: 0 }
             ],
             ipAddress: '192.168.0.50',

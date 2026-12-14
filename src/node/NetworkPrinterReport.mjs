@@ -12,6 +12,9 @@ const COUNTER_HEADER_LENGTH = 3
 // Read requests are split so that no answer outgrows one datagram.
 const OIDS_PER_REQUEST = 10
 const BROTHER_STATUS_CODE_READY = 10001
+// Entries of Brother's counter list whose meaning is known.
+const COUNTER_ID_PRINTED_PAGES = 0x00
+const COUNTER_ID_PRINTED_LENGTH = 0x60
 
 /**
  * Object identifiers of the device report. Everything here is read-only and answered with the
@@ -150,7 +153,10 @@ export class NetworkPrinterReport {
             },
             status,
             counters: {
-                printedPages: number(NetworkReportOids.LIFE_COUNT),
+                printedPages:
+                    number(NetworkReportOids.LIFE_COUNT) ?? NetworkPrinterReport.#counterValue(counters, COUNTER_ID_PRINTED_PAGES),
+                // The printer's device information page shows this value as its total print length.
+                printedLengthCentimeters: NetworkPrinterReport.#counterValue(counters, COUNTER_ID_PRINTED_LENGTH),
                 entries: counters
             },
             network: {
@@ -168,7 +174,8 @@ export class NetworkPrinterReport {
 
     /**
      * Parses Brother's counter list: entries of id, flag, length and a big-endian value, ended by `0xFF`.
-     * Only id 0 is identified (it equals the Printer MIB life count); the others are passed through as numbers.
+     * Id `0x00` is the number of printed labels (it equals the Printer MIB life count) and id `0x60` the
+     * total print length in centimetres; the others are passed through as numbers.
      * @param {Uint8Array | null} bytes
      * @returns {Array<{ id: number, valid: boolean, value: number }>}
      */
@@ -192,6 +199,16 @@ export class NetworkPrinterReport {
             offset = end
         }
         return entries
+    }
+
+    /**
+     * Returns the value of one valid counter entry, or `null` when the printer does not report it.
+     * @param {Array<{ id: number, valid: boolean, value: number }>} counters
+     * @param {number} id
+     * @returns {number | null}
+     */
+    static #counterValue(counters, id) {
+        return counters.find((entry) => entry.id === id && entry.valid)?.value ?? null
     }
 
     /**

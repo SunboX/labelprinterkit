@@ -18,8 +18,8 @@ Use the runtime version API to read the exact library version that is currently 
 ```js
 import { getLibraryVersion, LIBRARY_VERSION } from 'labelprinterkit'
 
-console.log(getLibraryVersion()) // "1.2.0"
-console.log(LIBRARY_VERSION) // "1.2.0"
+console.log(getLibraryVersion()) // "1.2.1"
+console.log(LIBRARY_VERSION) // "1.2.1"
 ```
 
 ## When To Use
