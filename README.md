@@ -108,6 +108,7 @@ The editor uses dedicated Web Workers for preview rendering (`preview-render.wor
     -   `WebNetworkBackend` for Wi-Fi/LAN printers straight from the browser, without a server or proxy.
     -   `TcpBackend` (from `labelprinterkit/node`) for Wi-Fi/LAN printers directly from Node.js.
 -   Network helpers (from `labelprinterkit/node`): `NetworkPrinterDiscovery` finds printers with an SNMP broadcast, `NetworkPrinterProbe` reads model, serial number, firmware versions and loaded tape.
+-   Device information (from `labelprinterkit/node`): `NetworkPrinterReport` reads state, display text, loaded tape, counters, network and Wi-Fi details and the offered services; `MdnsPrinterDiscovery` finds printers with DNS service discovery (Bonjour); `PrinterWebStatus` reads the printer's public status page; `WsdPrinterClient` reads the WSD device and printer description.
 
 #### Network printing (Wi-Fi/LAN)
 
@@ -139,6 +140,7 @@ From a public HTTPS page the browser path needs Chrome or Edge 142 or newer, whe
 -   [Printers And Status](docs/printers-and-status.md)
 -   [Backends](docs/backends.md)
 -   [Network Printing](docs/network-printing.md)
+-   [Network Interface Reference](docs/network-interface.md)
 -   [Constants Reference](docs/constants-reference.md)
 -   [Raster And Compression](docs/raster-and-compression.md)
 -   [Printer Status Errors](docs/printer-status-errors.md)

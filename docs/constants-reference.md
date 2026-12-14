@@ -24,7 +24,8 @@ Use `getMedia(width, mediaType)` for mapping raw status values to a media profil
 
 ## Status And Error Enums
 
-- `ErrorCodes`: `NO_MEDIA`, `REPLACE_MEDIA`, `COVER_OPEN`, `CUTTER_JAM`, `OVERHEATING`, etc.
+- `ErrorCodes`: one name for each of the 16 error bits: `NO_MEDIA`, `REPLACE_MEDIA`, `COVER_OPEN`, `CUTTER_JAM`, `OVERHEATING`, `WEAK_BATTERY`, `HIGH_VOLTAGE_ADAPTER`, `COMMUNICATION_ERROR`, `END_OF_MEDIA`, `MEDIA_CANNOT_BE_FED`, `SYSTEM_ERROR`, etc. Brother documents only the first seven for the PT-E550W/P750W; the others follow the references of related models.
+- `PowerState`: `BATTERY_FULL`, `BATTERY_HALF`, `BATTERY_LOW`, `BATTERY_CHARGE_REQUIRED`, `AC_ADAPTER`, `UNKNOWN` (byte 6 of the status block).
 - `StatusCodes`: `STATUS_REPLY`, `PRINTING_DONE`, `ERROR_OCCURRED`, etc.
 - `NotificationCodes`: `NOT_AVAILABLE`, `COVER_OPEN`, `COVER_CLOSED`.
 - `PhaseTypes`: `EDITING` (ready to receive), `PRINTING`.

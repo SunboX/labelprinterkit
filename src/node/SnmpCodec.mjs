@@ -17,6 +17,14 @@ const TAG_NO_SUCH_OBJECT = 0x80
 const TAG_NO_SUCH_INSTANCE = 0x81
 const TAG_END_OF_MIB_VIEW = 0x82
 
+// Value types that encode as unsigned integers; all of them decode to the type `unsigned`.
+const UNSIGNED_TAGS = Object.freeze({
+    counter: TAG_COUNTER32,
+    gauge: TAG_GAUGE32,
+    unsigned: TAG_GAUGE32,
+    'time-ticks': TAG_TIME_TICKS
+})
+
 /**
  * SNMP protocol versions as carried in the message header.
  */
@@ -66,7 +74,15 @@ export class SnmpCodec {
      * @param {{ version?: number, community?: string, pduType: number, requestId: number, errorStatus?: number, errorIndex?: number, varbinds?: Array<{ oid: string, type?: string, value?: unknown }> }} message
      * @returns {Uint8Array}
      */
-    static encodeMessage({ version = SnmpVersion.V2C, community = 'public', pduType, requestId, errorStatus = 0, errorIndex = 0, varbinds = [] }) {
+    static encodeMessage({
+        version = SnmpVersion.V2C,
+        community = 'public',
+        pduType,
+        requestId,
+        errorStatus = 0,
+        errorIndex = 0,
+        varbinds = []
+    }) {
         const encodedVarbinds = varbinds.map((varbind) =>
             SnmpCodec.#encodeTlv(
                 TAG_SEQUENCE,
@@ -197,11 +213,23 @@ export class SnmpCodec {
         if (type === 'oid') {
             return SnmpCodec.#encodeTlv(TAG_OBJECT_IDENTIFIER, SnmpCodec.encodeOid(String(value)))
         }
+        if (type === 'ip-address') {
+            const octets = String(value || '0.0.0.0')
+                .split('.')
+                .map((octet) => Number(octet) & 0xff)
+            return SnmpCodec.#encodeTlv(TAG_IP_ADDRESS, Uint8Array.from(octets))
+        }
+        if (UNSIGNED_TAGS[type]) {
+            return SnmpCodec.#encodeTlv(UNSIGNED_TAGS[type], SnmpCodec.#encodeUnsigned(value))
+        }
         if (type === 'no-such-object') {
             return SnmpCodec.#encodeTlv(TAG_NO_SUCH_OBJECT, new Uint8Array(0))
         }
         if (type === 'no-such-instance') {
             return SnmpCodec.#encodeTlv(TAG_NO_SUCH_INSTANCE, new Uint8Array(0))
+        }
+        if (type === 'end-of-mib-view') {
+            return SnmpCodec.#encodeTlv(TAG_END_OF_MIB_VIEW, new Uint8Array(0))
         }
         return SnmpCodec.#encodeTlv(TAG_NULL, new Uint8Array(0))
     }
@@ -259,6 +287,24 @@ export class SnmpCodec {
             }
         }
         return SnmpCodec.#encodeTlv(TAG_INTEGER, Uint8Array.from(bytes))
+    }
+
+    /**
+     * Encodes an unsigned integer (counters, gauges, time ticks) with a leading zero where the top bit is set.
+     * @param {unknown} value
+     * @returns {Uint8Array}
+     */
+    static #encodeUnsigned(value) {
+        let rest = BigInt(Math.max(0, Math.trunc(Number(value) || 0)))
+        const bytes = []
+        do {
+            bytes.unshift(Number(rest & 0xffn))
+            rest >>= 8n
+        } while (rest > 0n)
+        if (bytes[0] & 0x80) {
+            bytes.unshift(0)
+        }
+        return Uint8Array.from(bytes)
     }
 
     /**

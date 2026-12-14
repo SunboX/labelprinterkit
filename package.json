@@ -1,6 +1,6 @@
 {
   "name": "labelprinterkit",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Browser-ready label printing toolkit for Brother P-Touch devices using WebUSB, WebBluetooth or the network (Wi-Fi/LAN).",
   "keywords": [
     "label-printer",

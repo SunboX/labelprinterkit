@@ -33,6 +33,20 @@ The printer status flags are mapped to friendly messages, including:
   - `Printer is overheating. Let it cool down, then try again.`
 - `WEAK_BATTERY`:
   - `Printer battery is low. Charge or power the printer and try again.`
+- `COMMUNICATION_ERROR`, `COMMUNICATION_BUFFER_FULL`, `EXPANSION_BUFFER_FULL`:
+  - `Printer reported a communication error. Confirm the message on the printer or switch it off and on, then try again.`
+- `END_OF_MEDIA`:
+  - `The tape has run out. Insert a new tape cassette and try again.`
+- `MEDIA_CANNOT_BE_FED`:
+  - `The tape cannot be fed. Check the tape cassette and try again.`
+- `HIGH_VOLTAGE_ADAPTER`:
+  - `A wrong AC adapter is connected. Use the adapter made for this printer and try again.`
+- `PRINTER_TURNED_OFF`, `PRINTER_IN_USE`:
+  - `Printer is switched off. Switch it on and try again.` / `Printer is busy with another job. Wait until it has finished and try again.`
+- `SYSTEM_ERROR`, `FAN_MOTOR_ERROR`:
+  - `Printer reported a hardware error. Switch it off and on, then try again.`
+
+Any other error state, including the status type `ERROR_OCCURRED` without a set error bit, fails with `Printer reported an error (…)`.
 
 There is also a media-width/type mismatch check against the expected job media, even when a specific media error flag is not set.
 

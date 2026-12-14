@@ -65,6 +65,55 @@ export class SnmpClient {
     }
 
     /**
+     * Reads a whole subtree with GETNEXT requests, in the agent's own order.
+     * @param {string} host
+     * @param {string} rootOid subtree to read, for example `1.3.6.1.2.1.43.18`
+     * @param {{ port?: number, timeoutMs?: number, retries?: number, maxEntries?: number }} [options={}]
+     * @returns {Promise<Map<string, { type: string, value: unknown }>>}
+     */
+    async walk(host, rootOid, { maxEntries = 512, ...options } = {}) {
+        const root = SnmpClient.#normalizeOid(rootOid)
+        const result = new Map()
+        let current = root
+        while (result.size < maxEntries) {
+            const response = await this.#requestWithRetries(host, [current], { ...options, pduType: SnmpPduType.GET_NEXT_REQUEST })
+            // SNMPv1 reports the end of the tree as "no such name".
+            if (response.errorStatus === SnmpErrorStatus.NO_SUCH_NAME) {
+                break
+            }
+            if (response.errorStatus !== SnmpErrorStatus.NO_ERROR) {
+                throw new Error(`SNMP request to ${host} failed with error status ${response.errorStatus}`)
+            }
+            const varbind = response.varbinds[0]
+            const next = SnmpClient.#normalizeOid(varbind?.oid)
+            const insideSubtree = next.startsWith(`${root}.`)
+            // An agent that does not move forward would loop forever.
+            if (!varbind || !insideSubtree || MISSING_VALUE_TYPES.has(varbind.type) || SnmpClient.compareOids(next, current) <= 0) {
+                break
+            }
+            result.set(next, { type: varbind.type, value: varbind.value })
+            current = next
+        }
+        return result
+    }
+
+    /**
+     * Orders two object identifiers numerically, arc by arc.
+     * @param {string} left
+     * @param {string} right
+     * @returns {number} negative, zero or positive like a sort comparator
+     */
+    static compareOids(left, right) {
+        const a = SnmpClient.#normalizeOid(left).split('.')
+        const b = SnmpClient.#normalizeOid(right).split('.')
+        for (let index = 0; index < Math.min(a.length, b.length); index += 1) {
+            const difference = Number(a[index]) - Number(b[index])
+            if (difference !== 0) return difference
+        }
+        return a.length - b.length
+    }
+
+    /**
      * Sends one GET to several (broadcast) addresses and collects every answer within the time window.
      * The request is repeated during the window because broadcast frames get lost easily, above all on
      * Wi-Fi, where a device in power-save mode misses some of them.
@@ -160,17 +209,21 @@ export class SnmpClient {
     }
 
     /**
-     * Sends a GET and retries on timeout.
+     * Sends a GET or GETNEXT and retries on timeout.
      * @param {string} host
      * @param {string[]} oids
-     * @param {{ port?: number, timeoutMs?: number, retries?: number }} options
+     * @param {{ port?: number, timeoutMs?: number, retries?: number, pduType?: number }} options
      * @returns {Promise<ReturnType<typeof SnmpCodec.decodeMessage>>}
      */
-    async #requestWithRetries(host, oids, { port = this.#port, timeoutMs = this.#timeoutMs, retries = this.#retries }) {
+    async #requestWithRetries(
+        host,
+        oids,
+        { port = this.#port, timeoutMs = this.#timeoutMs, retries = this.#retries, pduType = SnmpPduType.GET_REQUEST }
+    ) {
         let lastError = null
         for (let attempt = 0; attempt <= retries; attempt += 1) {
             try {
-                return await this.#request(host, oids, port, timeoutMs)
+                return await this.#request(host, oids, port, timeoutMs, pduType)
             } catch (error) {
                 lastError = error
             }
@@ -179,16 +232,17 @@ export class SnmpClient {
     }
 
     /**
-     * Sends one GET and waits for the matching response.
+     * Sends one request and waits for the matching response.
      * @param {string} host
      * @param {string[]} oids
      * @param {number} port
      * @param {number} timeoutMs
+     * @param {number} [pduType=SnmpPduType.GET_REQUEST]
      * @returns {Promise<ReturnType<typeof SnmpCodec.decodeMessage>>}
      */
-    #request(host, oids, port, timeoutMs) {
+    #request(host, oids, port, timeoutMs, pduType = SnmpPduType.GET_REQUEST) {
         const requestId = this.#allocateRequestId()
-        const payload = SnmpCodec.encodeGetRequest({ oids, requestId, community: this.#community, version: this.#version })
+        const payload = SnmpCodec.encodeGetRequest({ oids, requestId, community: this.#community, version: this.#version, pduType })
         const socket = this.#createSocket()
 
         return new Promise((resolve, reject) => {
@@ -219,6 +273,15 @@ export class SnmpClient {
                 }
             })
         })
+    }
+
+    /**
+     * Strips the leading dot some tools print in front of object identifiers.
+     * @param {string | undefined} oid
+     * @returns {string}
+     */
+    static #normalizeOid(oid) {
+        return String(oid || '').replace(/^\./, '')
     }
 
     /**

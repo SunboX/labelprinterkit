@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-export const LIBRARY_VERSION = '1.1.0'
+export const LIBRARY_VERSION = '1.2.0'
 
 export function getLibraryVersion() {
     return LIBRARY_VERSION

@@ -5,6 +5,7 @@
 import {
     AdvancedModeSettings,
     ErrorCodes,
+    PowerState,
     Media,
     MediaType,
     NotificationCodes,
@@ -60,14 +61,20 @@ export function encodeLine(bitmapLine, padding) {
 class ErrorState {
     constructor(byte1, byte2) {
         const value = byte1 | (byte2 << 8)
+        // Raw 16-bit error word: low byte is error information 1, high byte error information 2.
+        this.value = value
         this.flags = {}
+        let knownBits = 0
         Object.entries(ErrorCodes).forEach(([key, code]) => {
             this.flags[key] = Boolean(value & code)
+            knownBits |= code
         })
+        // Bits no flag name exists for; they still mean the printer reports an error.
+        this.unknownBits = value & ~knownBits
     }
 
     any() {
-        return Object.values(this.flags).some(Boolean)
+        return this.value !== 0
     }
 
     toString() {
@@ -99,7 +106,7 @@ function isKnownMedia(media) {
 
 function normalizeMediaDetails(media, fallbackWidth = 0, fallbackMediaType = null) {
     const knownMedia = isKnownMedia(media)
-    const mediaType = knownMedia ? media.mediaType : fallbackMediaType ?? media?.mediaType ?? null
+    const mediaType = knownMedia ? media.mediaType : (fallbackMediaType ?? media?.mediaType ?? null)
     return {
         width: knownMedia ? Number(media.width) || 0 : Number(fallbackWidth) || 0,
         mediaType: mediaType ?? null,
@@ -144,6 +151,29 @@ function createStatusError(status, expectedMedia) {
     if (flags.WEAK_BATTERY) {
         return createPrinterStatusError('Printer battery is low. Charge or power the printer and try again.')
     }
+    if (flags.END_OF_MEDIA) {
+        return createPrinterStatusError('The tape has run out. Insert a new tape cassette and try again.')
+    }
+    if (flags.MEDIA_CANNOT_BE_FED) {
+        return createPrinterStatusError('The tape cannot be fed. Check the tape cassette and try again.')
+    }
+    if (flags.HIGH_VOLTAGE_ADAPTER) {
+        return createPrinterStatusError('A wrong AC adapter is connected. Use the adapter made for this printer and try again.')
+    }
+    if (flags.COMMUNICATION_ERROR || flags.COMMUNICATION_BUFFER_FULL || flags.EXPANSION_BUFFER_FULL) {
+        return createPrinterStatusError(
+            'Printer reported a communication error. Confirm the message on the printer or switch it off and on, then try again.'
+        )
+    }
+    if (flags.PRINTER_TURNED_OFF) {
+        return createPrinterStatusError('Printer is switched off. Switch it on and try again.')
+    }
+    if (flags.PRINTER_IN_USE) {
+        return createPrinterStatusError('Printer is busy with another job. Wait until it has finished and try again.')
+    }
+    if (flags.SYSTEM_ERROR || flags.FAN_MOTOR_ERROR) {
+        return createPrinterStatusError('Printer reported a hardware error. Switch it off and on, then try again.')
+    }
     if (flags.REPLACE_MEDIA) {
         const loaded = describeMedia(status.media)
         const expected = describeMedia(expectedMedia)
@@ -184,11 +214,14 @@ export class Status {
             throw new Error('Invalid status response')
         }
         this.model = data[4]
+        this.power = Object.values(PowerState).find((v) => v === data[6]) ?? data[6]
         this.errors = new ErrorState(data[8], data[9])
         this.mediaWidth = data[10]
         this.mediaType = Object.values(MediaType).find((v) => v === data[11]) ?? data[11]
         this.status = Object.values(StatusCodes).find((v) => v === data[18]) ?? data[18]
         this.phase = data[19]
+        // Detail of the phase: while editing 0 = ready to receive, 1 = feeding; while printing 0 = printing.
+        this.phaseNumber = (data[20] << 8) | data[21]
         this.notification = Object.values(NotificationCodes).find((v) => v === data[22]) ?? data[22]
         this.tapeColor = Object.values(TapeColor).find((v) => v === data[24]) ?? data[24]
         this.textColor = Object.values(TextColor).find((v) => v === data[25]) ?? data[25]
@@ -199,7 +232,8 @@ export class Status {
     }
 
     ready() {
-        return !this.errors.any()
+        // An error status can arrive without any error bit this toolkit knows.
+        return !this.errors.any() && this.status !== StatusCodes.ERROR_OCCURRED
     }
 
     get printing() {
@@ -209,7 +243,7 @@ export class Status {
     /**
      * Builds a JSON-friendly snapshot of this status, including the raw block.
      * `new Status(summary.bytes)` restores an equivalent status object.
-     * @returns {{ bytes: number[], ready: boolean, printing: boolean, errors: string[], modelCode: number, modelId: string | null, media: object, tapeColor: number, tapeColorName: string | null, textColor: number, textColorName: string | null, statusType: number, statusTypeName: string | null }}
+     * @returns {{ bytes: number[], ready: boolean, printing: boolean, errors: string[], errorBits: number, modelCode: number, modelId: string | null, media: object, tapeColor: number, tapeColorName: string | null, textColor: number, textColorName: string | null, statusType: number, statusTypeName: string | null, power: number, powerName: string | null }}
      */
     toSummary() {
         return {
@@ -219,6 +253,8 @@ export class Status {
             errors: Object.entries(this.errors.flags)
                 .filter(([, active]) => active)
                 .map(([name]) => name),
+            // The raw error word, so bits without a name stay visible.
+            errorBits: this.errors.value,
             modelCode: this.model,
             modelId: getPrinterModelId(this.model),
             media: { ...this.mediaDetails },
@@ -227,7 +263,9 @@ export class Status {
             textColor: this.textColor,
             textColorName: resolveEnumName(TextColor, this.textColor),
             statusType: this.status,
-            statusTypeName: resolveEnumName(StatusCodes, this.status)
+            statusTypeName: resolveEnumName(StatusCodes, this.status),
+            power: this.power,
+            powerName: resolveEnumName(PowerState, this.power)
         }
     }
 

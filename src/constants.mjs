@@ -42,14 +42,39 @@ export const AdvancedModeSettings = Object.freeze({
     BUFFER_CLEARING: 0b10000000
 })
 
+// Low byte is "error information 1", high byte is "error information 2" of the status block.
+// Brother's raster reference for the PT-E550W/P750W names only NO_MEDIA, CUTTER_JAM, WEAK_BATTERY,
+// HIGH_VOLTAGE_ADAPTER, REPLACE_MEDIA, COVER_OPEN and OVERHEATING. The other names follow the QL and
+// PT-P900 references, which use the same layout, so that a set bit never goes unnoticed.
 export const ErrorCodes = Object.freeze({
     NO_MEDIA: 0x0001,
+    END_OF_MEDIA: 0x0002,
     CUTTER_JAM: 0x0004,
     WEAK_BATTERY: 0x0008,
+    PRINTER_IN_USE: 0x0010,
+    PRINTER_TURNED_OFF: 0x0020,
     HIGH_VOLTAGE_ADAPTER: 0x0040,
+    FAN_MOTOR_ERROR: 0x0080,
     REPLACE_MEDIA: 0x0100,
+    EXPANSION_BUFFER_FULL: 0x0200,
+    // Marked unused in the PT-E550W reference, yet that printer sets it after receiving data it cannot interpret.
+    COMMUNICATION_ERROR: 0x0400,
+    COMMUNICATION_BUFFER_FULL: 0x0800,
     COVER_OPEN: 0x1000,
-    OVERHEATING: 0x2000
+    OVERHEATING: 0x2000,
+    MEDIA_CANNOT_BE_FED: 0x4000,
+    SYSTEM_ERROR: 0x8000
+})
+
+// Byte 6 of the status block. Documented as battery level for the PT-P900 family; the PT-E550W
+// reference calls the byte reserved, but the printer reports AC_ADAPTER while running from its adapter.
+export const PowerState = Object.freeze({
+    BATTERY_FULL: 0x00,
+    BATTERY_HALF: 0x01,
+    BATTERY_LOW: 0x02,
+    BATTERY_CHARGE_REQUIRED: 0x03,
+    AC_ADAPTER: 0x04,
+    UNKNOWN: 0xff
 })
 
 export const MediaType = Object.freeze({

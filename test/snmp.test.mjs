@@ -130,3 +130,67 @@ test('SnmpClient broadcast repeats the request so a lost frame does not hide a d
         assert.equal(repeated[0].address, emulator.host)
     })
 })
+
+test('SnmpCodec round-trips addresses, counters, gauges and time ticks', () => {
+    const decoded = SnmpCodec.decodeMessage(
+        SnmpCodec.encodeMessage({
+            pduType: SnmpPduType.GET_RESPONSE,
+            requestId: 7,
+            varbinds: [
+                { oid: '1.3.6.1.4.1.2435.2.4.3.1240.5.2.3.0', type: 'ip-address', value: '192.168.0.50' },
+                { oid: '1.3.6.1.2.1.43.10.2.1.4.1.1', type: 'counter', value: 3415 },
+                { oid: '1.3.6.1.2.1.2.2.1.5.1', type: 'gauge', value: 4294967295 },
+                { oid: '1.3.6.1.2.1.1.3.0', type: 'time-ticks', value: 0 }
+            ]
+        })
+    )
+
+    assert.deepEqual(
+        decoded.varbinds.map(({ type, value }) => [type, value]),
+        [
+            ['ip-address', '192.168.0.50'],
+            ['unsigned', 3415],
+            ['unsigned', 4294967295],
+            ['unsigned', 0]
+        ]
+    )
+})
+
+test('SnmpClient.compareOids orders identifiers arc by arc', () => {
+    assert.ok(SnmpClient.compareOids('1.3.6.1.2.1.7.5.1.2.0.0.0.0.69', '1.3.6.1.2.1.7.5.1.2.0.0.0.0.137') < 0)
+    assert.ok(SnmpClient.compareOids('1.3.6.1.2.1.43', '1.3.6.1.2.1.43.5') < 0)
+    assert.ok(SnmpClient.compareOids('1.3.6.1.4.1', '1.3.6.1.2.1.99') > 0)
+    assert.equal(SnmpClient.compareOids('.1.3.6.1', '1.3.6.1'), 0)
+})
+
+for (const [label, version] of [
+    ['SNMPv1', SnmpVersion.V1],
+    ['SNMPv2c', SnmpVersion.V2C]
+]) {
+    test(`SnmpClient walks a table over ${label} and stops at its end`, async () => {
+        await withEmulator({ udpPorts: [5353, 69, 161] }, async (emulator) => {
+            const client = new SnmpClient({ port: emulator.snmpPort, timeoutMs: 500, version })
+            const rows = await client.walk(emulator.host, '1.3.6.1.2.1.7.5.1.2')
+
+            assert.deepEqual(Array.from(rows.keys()), [
+                '1.3.6.1.2.1.7.5.1.2.0.0.0.0.69',
+                '1.3.6.1.2.1.7.5.1.2.0.0.0.0.161',
+                '1.3.6.1.2.1.7.5.1.2.0.0.0.0.5353'
+            ])
+            assert.deepEqual(
+                Array.from(rows.values(), (entry) => entry.value),
+                [69, 161, 5353]
+            )
+            // A subtree behind the last object of the agent ends the walk without an error.
+            assert.equal((await client.walk(emulator.host, '1.3.6.1.4.1.99999')).size, 0)
+        })
+    })
+}
+
+test('SnmpClient walk honours the entry limit', async () => {
+    await withEmulator({}, async (emulator) => {
+        const client = new SnmpClient({ port: emulator.snmpPort, timeoutMs: 500 })
+
+        assert.equal((await client.walk(emulator.host, '1.3.6.1.2.1', { maxEntries: 3 })).size, 3)
+    })
+})

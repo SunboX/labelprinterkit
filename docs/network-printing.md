@@ -8,6 +8,8 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 
 Brother P-touch models with a network interface (for example `PT-E550W`, `PT-P750W`) can be printed to over the network: from a web page with `WebNetworkBackend`, and from Node.js with `TcpBackend`. Discovery, firmware versions and status need SNMP and are therefore available in Node.js only. This page explains how the toolkit talks to the printers and which parts run where.
 
+Everything else the interface offers (loaded tape as text, display text, counters, Wi-Fi details, DNS service discovery, the public status page, WSD) is described in [network-interface.md](network-interface.md).
+
 ## How A Network Printer Is Addressed
 
 | Purpose | Protocol | Notes |
@@ -86,7 +88,7 @@ The job is sent as the body of an HTTP `POST` to the printer's raw print port (`
 
 The request uses `mode: 'no-cors'`, so no preflight is sent (a printer could not answer one), and `targetAddressSpace: 'local'`, which marks it as a local network request for Chrome.
 
-Verified on a `PT-E550W` (main firmware 1.32) with Chrome 156. Other models have not been tested.
+Verified on a `PT-E550W` (main firmware 1.32): from a page on `http://localhost` with Chrome 156, and from a public `https://` page with Chrome 158 after allowing local network access. Other models have not been tested.
 
 ### What This Transport Cannot Do
 
@@ -145,14 +147,15 @@ Observed on a `PT-E550W` (main firmware 1.32): about 60 seconds after a job has 
 
 ## Developing Without Hardware
 
-`NetworkPrinterEmulator` answers the SNMP reads and records raw print jobs on loopback ports:
+`NetworkPrinterEmulator` answers the SNMP reads (including table walks), DNS service discovery questions and the web requests the toolkit sends, and records raw print jobs, all on loopback ports:
 
 ```js
 import { NetworkPrinterEmulator } from 'labelprinterkit/src/node/testing/NetworkPrinterEmulator.mjs'
 
 const emulator = await new NetworkPrinterEmulator({ mediaWidth: 12, printDurationMs: 500 }).start()
-// emulator.host, emulator.snmpPort, emulator.rawPort, emulator.receivedJobs, emulator.setState({ errorLow: 0x04 })
+// emulator.host, emulator.snmpPort, emulator.rawPort, emulator.mdnsPort, emulator.httpPort,
+// emulator.receivedJobs, emulator.setState({ errorLow: 0x04 })
 await emulator.stop()
 ```
 
-Point `SnmpClient` at `emulator.snmpPort`, and `TcpBackend` or `WebNetworkBackend` at `emulator.rawPort`.
+Point `SnmpClient` at `emulator.snmpPort`, `TcpBackend` or `WebNetworkBackend` at `emulator.rawPort`, `MdnsPrinterDiscovery.discover({ addresses: [emulator.host], port: emulator.mdnsPort })` at the responder, and `PrinterWebStatus` or `WsdPrinterClient` at `emulator.httpPort`.
